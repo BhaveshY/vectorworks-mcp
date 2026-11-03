@@ -70,7 +70,7 @@ def main() -> int:
     check("vw_status ready before restart", st.get("ready") is True, st)
     docs = s.tool("vw_read", {"what": "documents"})
     check("vw_read documents before restart", docs.get("ok") is True, docs)
-    pid_before = (st.get("instances") or [{}])[0].get("pid")
+    pid_before = (st.get("instances") or [{}])[0].get("instance")  # vw_status rows carry the pid as the instance key
 
     restart = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                                 str(ROOT / "scripts" / "dev-restart-vectorworks.ps1"), "-Force"],
@@ -94,7 +94,7 @@ def main() -> int:
         if st.get("ready"):
             break
         time.sleep(3)
-    pid_after = (st.get("instances") or [{}])[0].get("pid")
+    pid_after = (st.get("instances") or [{}])[0].get("instance")  # vw_status rows carry the pid as the instance key
     check("same MCP session sees the new Vectorworks instance", st.get("ready") is True and pid_after != pid_before,
           {"before": pid_before, "after": pid_after, "status": st})
     docs = s.tool("vw_read", {"what": "documents"})

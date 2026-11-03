@@ -106,9 +106,9 @@ class Session:
         info = self.bridge.call(inst, "get_document_info", {}, kind="read")
         return normalise_doc(info)
 
-    def list_documents(self, inst: Instance) -> list[dict]:
+    def list_documents(self, inst: Instance, *, budget_s: Optional[float] = None) -> list[dict]:
         if inst.supports("list_documents"):
-            data = self.bridge.call(inst, "list_documents", {}, kind="read")
+            data = self.bridge.call(inst, "list_documents", {}, kind="read", budget_s=budget_s)
             items = data.get("documents") if isinstance(data, dict) else data
             return [d for d in (normalise_doc(x) for x in (items or [])) if d]
         doc = self.active_document(inst)

@@ -491,6 +491,9 @@ def _compact_row(item: Any, attrs: bool = False) -> Any:
         row.pop("plugin_name")
     if row.get("room_name") and row.get("room_name") == row.get("name"):
         row.pop("room_name")
+    if row.get("wall") and row.get("wall_uuid") == row["wall"]:
+        row.pop("wall_uuid")
+    row = _whole_numbers(row)
     box = _item_box(item)
     if box:
         row["bounds"] = [[round(box[0]), round(box[1])], [round(box[2]), round(box[3])]]
@@ -499,6 +502,17 @@ def _compact_row(item: Any, attrs: bool = False) -> Any:
         if got:
             row["attributes"] = got
     return row
+
+
+def _whole_numbers(value: Any) -> Any:
+    """6000.0 -> 6000 (same JSON number, two characters fewer); everything else unchanged."""
+    if isinstance(value, float) and value.is_integer() and abs(value) < 1e15:
+        return int(value)
+    if isinstance(value, dict):
+        return {k: _whole_numbers(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_whole_numbers(v) for v in value]
+    return value
 
 
 _TABLE_OVER = 40

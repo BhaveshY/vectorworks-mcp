@@ -65,9 +65,8 @@ def handle(args: dict, ctx, warnings: list):
         # The model gets a <= MODEL_EDGE image: ask the bridge for no more (its default 1600 boosts the layer scale
         # more often, and every boost makes Vectorworks regenerate the layer twice - ~1 s busy afterwards, live).
         params["max_px"] = int(C.number(a["max_px"], "max_px")) if a.get("max_px") not in (None, "") else cap.MODEL_EDGE
-        # Undo-and-remove of the scale boost crashed Vectorworks right after doors/windows were created
-        # (live 2026-10-14, reproducible); restore the layer scales explicitly instead.
-        params["scale_boost_undo"] = str(a.get("scale_boost_undo") or "off")
+        # Never undo_and_remove by default (crashed after doors/windows, live 2026-10-14); see host.call.
+        params["scale_boost_undo"] = str(a.get("scale_boost_undo") or "end_and_remove")
         if a.get("fill_pct") not in (None, ""):
             params["fill_pct"] = C.number(a["fill_pct"], "fill_pct")
         from ._tx import FEATURE_CAPTURE_ISOLATION, has_feature

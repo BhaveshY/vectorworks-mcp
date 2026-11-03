@@ -44,10 +44,6 @@ def handle(args: dict, ctx, warnings: list) -> dict:
     host = get_host()
     target = None
     operations = forgive_plan(operations, scale, warnings)
-    if any(isinstance(op, dict) and str(op.get("type") or "").strip().lower() == "create" and
-           isinstance(op.get("params"), dict) and str(op["params"].get("object_type") or "").lower() in openings.KINDS
-           for op in operations):
-        warnings.append(openings.NATIVE_RISK_WARNING.format(what="vw_apply"))
     if _needs_descriptors(operations):
         # Discover the live descriptor (and parameter schema) for door/window/parametric creates.
         target = host.session.target(a.get("document"), write=True, bind_apply=True)
@@ -58,10 +54,17 @@ def handle(args: dict, ctx, warnings: list) -> dict:
     if target is None:
         target = host.session.target(a.get("document"), write=True, bind_apply=True)
     key = host.session.idempotency_key(a.get("idempotency_key"), normalised, target)
+    durable = _durable_openings(host, target, normalised)
+    if not durable and any(openings._is_opening(op) for op in normalised):
+        warnings.append(openings.NATIVE_RISK_WARNING.format(what="vw_apply"))
+    steps = 1
     if ops.is_documentation_plan(normalised):
         summary = _tx.run_documentation(host, target, normalised, key, ctx)
     else:
-        summary = _tx.run_general(host, target, normalised, key, ctx, join_walls=join_walls)
+        rest = [op for op in normalised if not any(op is d for d in durable)]
+        summary = _tx.run_general(host, target, rest, key, ctx, join_walls=join_walls)
+        if durable:
+            steps += _insert_openings(host, a.get("document"), target, durable, summary, key, ctx)
     out = {"ok": True, "committed": summary["committed"], "applied": summary["applied"],
            "receipts": summary["receipts"], "idempotency_key": key, "coordinate_units": units}
     ids = _tx.ids_from(summary)
@@ -75,9 +78,83 @@ def handle(args: dict, ctx, warnings: list) -> dict:
         warnings.append(f"Deleting wall(s) also deleted {len(cascaded)} inserted door/window/symbol object(s).")
     if summary.get("replayed"):
         out["replayed"] = True
+    if steps > 1:
+        out["undo_steps"] = steps
     if target.document:
         out["document"] = doc_brief(target.document)
     return out
+
+
+# ---------------------------------------------------------------------------
+# doors/windows: durable insert (vw_create's path) for create-only plans
+# ---------------------------------------------------------------------------
+
+def _durable_openings(host, target, normalised: list[dict]) -> list[dict]:
+    """Door/window creates that can take vw_create's path (vs.AddSymToWall = real wall break, then native sizing).
+    Only create-only plans whose other ops never reference an opening: there, deleting what the call created is an
+    exact rollback, so the plan stays all-or-nothing; anything else keeps the single native transaction."""
+    found = [op for op in normalised if openings._is_opening(op)]
+    if not found or not host.can_script(target.inst) or any(op.get("type") != "create" for op in normalised):
+        return []
+    refs = {"$" + str(op["operation_id"]) for op in found}
+    for op in normalised:
+        if any(isinstance(v, str) and v in refs for v in op["params"].values()):
+            return []
+    return found
+
+
+class _NoFlags:
+    opening_flags: dict = {}
+
+
+def _insert_openings(host, document, target, durable: list[dict], summary: dict, key: str, ctx) -> int:
+    """Insert the openings by script, size them natively; append their receipts. Returns the extra undo steps."""
+    from .create import _OPENINGS_DONE
+    created = _tx.ids_from(summary)
+    if key in _OPENINGS_DONE and (summary.get("replayed") or not summary.get("receipts")):
+        rows = [dict(r) for r in _OPENINGS_DONE[key]]  # same call again: report, never insert twice
+        summary["receipts"].extend(rows)
+        summary["applied"] = summary.get("applied", 0) + len(rows)
+        return 0
+    items = [openings._item(op, _NoFlags) for op in durable]
+    retarget = lambda: host.session.target(document, write=True, bind_apply=True)  # noqa: E731
+    max_ops = _tx.max_operations(host, target.inst)
+
+    def undo_all(exc: VWError) -> None:
+        if exc.commit_state == "unknown":
+            return
+        order = [created[i["id"]] for i in items if i["id"] in created] +             [u for i, u in created.items() if i not in {it["id"] for it in items}]
+        if _tx.delete_uuids(host, retarget, order, key, ctx, exc, max_ops=max_ops, what="the objects of this call"):
+            host.session.burn(key)
+
+    try:
+        res = host.script(host.session.target(document, write=True), "massing",
+                          {"objects": [], "restyle": [], "post": [], "openings": openings.script_args(items, created)},
+                          label="MCP apply openings", ctx=ctx) or {}
+    except VWError as exc:
+        undo_all(exc)
+        raise
+    rows = []
+    for row in res.get("created") or []:
+        created[row["id"]] = row["uuid"]
+        rows.append({"type": row.get("type"), "op": "create", "local_ref": row["id"], "uuid": row["uuid"],
+                     **({"parent_uuid": row["wall"]} if row.get("wall") else {})})
+    steps = 1
+    descriptors, schemas = _tx.load_schemas(host, target, {i["plugin"] for i in items})
+    param_ops = openings.param_ops(items, created, descriptors, _tx.doc_mm_per_unit(target), schemas)
+    if param_ops:
+        try:
+            steps += _tx.run_chunked(host, retarget(), param_ops, key + "-p", ctx, retarget=retarget,
+                                     max_ops=max_ops)["undo_steps"]
+        except VWError as exc:
+            undo_all(exc)
+            raise
+    summary["receipts"].extend(rows)
+    summary["applied"] = summary.get("applied", 0) + len(rows)
+    _OPENINGS_DONE[key] = rows
+    while len(_OPENINGS_DONE) > 64:
+        _OPENINGS_DONE.pop(next(iter(_OPENINGS_DONE)))
+    return steps
 
 
 # ---------------------------------------------------------------------------

@@ -13,6 +13,7 @@ were live-tested in Vectorworks 2024 on 2026-10-13.
 
 from __future__ import annotations
 
+import functools
 import json
 from pathlib import Path
 from typing import Any
@@ -60,6 +61,7 @@ INCLUDES = {"edit_engine": ["_style", "_pio", "_geometry", "_section", "_ops"], 
             "viewport": ["_style"], "resource_list": ["_style"], "pio_schema": ["_pio"], "object_detail": ["_geometry"]}
 
 
+@functools.lru_cache(maxsize=None)
 def load(name: str) -> str:
     if name not in SNIPPETS:
         raise KeyError(name)

@@ -62,9 +62,11 @@ class Host:
         merged = dict(params or {})
         merged.update(target.params)
         if action in {"capture_view", "export_image"}:
-            # Bridge builds before 7f22b11 default to undo-and-remove for the capture scale boost, which crashed
-            # Vectorworks right after doors/windows were created (live 2026-10-14): always ask for the explicit restore.
-            merged.setdefault("scale_boost_undo", "off")
+            # undo_and_remove (default of builds before 7f22b11) crashed Vectorworks right after doors/windows were
+            # created (live 2026-10-14); "off" restores the scales but leaves an undo entry, so one Undo hits the
+            # capture instead of the user's last change. end_and_remove restores inside the event and drops it
+            # without replaying it (live 2026-11-03: 6/6 clean after doors/windows, no undo entry).
+            merged.setdefault("scale_boost_undo", "end_and_remove")
         progress = ctx.report_progress if ctx is not None else None
         cancelled = ctx.cancelled if ctx is not None else None
         started = time.perf_counter()
@@ -101,10 +103,12 @@ class Host:
         return inst.supports("run_script")
 
     def script(self, target: Target, snippet: str, args: Any, *, label: str, ctx: Optional[CallContext] = None,
-               transaction: bool = True, kind: str = "write") -> Any:
+               transaction: Optional[bool] = None, kind: str = "write") -> Any:
         from . import scripts_lib
         if not self.can_script(target.inst):
             raise self.bridge.missing_action(target.inst, "run_script")
+        if transaction is None:  # a read needs no undo step (and skips the native structure signature walk)
+            transaction = kind != "read"
         code = scripts_lib.build(snippet, args)
         reply = self.call(target, "run_script", {"language": "python", "code": code, "undo_label": label,
                                                   "transaction": transaction}, kind=kind, ctx=ctx)
@@ -200,6 +204,11 @@ def tool_entry(fn: Callable[[dict, CallContext, list], Any]) -> Callable[[dict, 
             structured.setdefault("warnings", [])
             structured["warnings"] = list(dict.fromkeys(structured["warnings"] + warnings))
         _prune_empty(structured)
+        page = structured.get("page")
+        if isinstance(page, dict):
+            for key in ("cursor", "next_cursor"):
+                if page.get(key) in ("", None):
+                    page.pop(key, None)
         if config.trace_enabled():
             structured["_trace"] = {"ms": round((time.perf_counter() - started) * 1000, 1)}
         return output

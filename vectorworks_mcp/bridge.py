@@ -353,6 +353,16 @@ class BridgeClient:
             self._discovered_at = now
             return list(found.values())
 
+    def _drop_stale_discovery(self, inst: Instance) -> None:
+        try:
+            (config.instances_dir() / f"{inst.pid}.json").unlink()
+        except OSError:
+            pass
+        with self._lock:
+            if self._instances.get(inst.key) is inst:
+                self._instances.pop(inst.key)
+        inst.close()
+
     def instances(self) -> list[Instance]:
         return self.discover()
 
@@ -483,6 +493,13 @@ class BridgeClient:
                 reachable.append(inst)
             except VWError as exc:
                 errors.append(exc)
+        for inst in list(reachable):
+            # A crashed Vectorworks leaves <pid>.json behind; if Windows reuses that pid, the dead-pid prune misses it
+            # and the live bridge on the same port shows up twice.
+            live_pid = inst.status.get("pid")
+            if inst.source == "discovery" and inst.pid and isinstance(live_pid, int) and live_pid != inst.pid:
+                reachable.remove(inst)
+                self._drop_stale_discovery(inst)
         if not reachable:
             if candidates and candidates[0].source == "probe" and not errors:
                 raise VWError("bridge_unreachable", "No Vectorworks instance found.")
@@ -575,9 +592,20 @@ class BridgeClient:
                     raise VWError("bridge_unreachable", f"connection lost twice during {action}: {exc2}") from None
             # A write whose reply was lost: never resend; resolve by idempotency key.
             if idempotency_key and inst.supports("transaction_status"):
+                status_which = "control" if inst.v2 else "main"
+                # The control socket is shared with ping/job_status; the caller already holds its lock only when
+                # the lost request itself went over control.
+                guard = inst.control_lock if status_which == "control" and which != "control" else None
                 try:
-                    status_reply = self._raw(inst, "transaction_status", {"idempotency_key": idempotency_key},
-                                             self.budgets.read, which="control" if inst.v2 else "main")
+                    if guard is not None and not guard.acquire(timeout=self.budgets.lock_wait):
+                        raise TransportError("control socket busy", sent=False)
+                    try:
+                        status_reply = self._raw(inst, "transaction_status", {"idempotency_key": idempotency_key},
+                                                 self.budgets.read, which=status_which,
+                                                 timeout_ms=int(max(1.0, self.budgets.read - 2.0) * 1000))
+                    finally:
+                        if guard is not None:
+                            guard.release()
                     data = status_reply.get("result") if status_reply.get("success") else None
                     if isinstance(data, dict) and data.get("state") == "committed" and isinstance(data.get("recorded_result"), dict):
                         return {"success": True, "result": data["recorded_result"], "recovered": True}
@@ -641,29 +669,43 @@ class BridgeClient:
                  action: str = "", total_budget: Optional[float] = None) -> Any:
         deadline = time.monotonic() + (total_budget or self.budgets.long_total)
         # Most "long" jobs (PDF/DWG/IFC export, rendered captures) finish in 0.1-0.5 s: poll fast first
-        # (job_status runs on the bridge's socket thread, cheap), back off to 1 s for real long jobs.
+        # (job_status runs on the bridge's socket thread, cheap), back off to 0.25 s for real long jobs (progress is still reported at most once a second).
         delay = 0.05
         started = time.monotonic()
         last_state = "queued"
+        lost_polls = 0
+        reported = float("-inf")
         while True:
             if cancelled is not None and cancelled.is_set():
                 raise VWError("still_running", f"Stopped waiting (request cancelled); job {job_id} continues in Vectorworks.",
                               details={"job_id": job_id})
-            state = self.job_status(inst, job_id)
+            try:
+                state = self.job_status(inst, job_id)
+                lost_polls = 0
+            except VWError as exc:
+                if exc.code != "bridge_unreachable" or time.monotonic() < self._unreachable_until.get(inst.port, 0.0):
+                    raise  # refused: Vectorworks itself is gone, not just one poll
+                lost_polls += 1
+                if lost_polls > 1:  # keep the job_id: the job may still be running, and resending would run it twice
+                    raise VWError("still_running", f"Lost contact with Vectorworks while waiting for {action or 'the job'}: "
+                                  f"{exc.message}", details={"job_id": job_id, "state": last_state}) from None
+                time.sleep(0.5)
+                continue
             last_state = str(state.get("state") or last_state)
             if last_state == "done":
                 return state.get("result")
             if last_state in {"failed", "cancelled"}:
                 raise self._reply_error({"success": False, "error": state.get("error") or f"job {last_state}",
                                          "error_code": state.get("error_code"), "details": state.get("details")}, action, inst)
-            if progress is not None:
-                elapsed = time.monotonic() - started
+            elapsed = time.monotonic() - started
+            if progress is not None and elapsed - reported >= 1.0:
+                reported = elapsed
                 progress(elapsed, None, f"{action or 'job'} {last_state} ({elapsed:.0f} s)")
             if time.monotonic() + delay > deadline:
                 raise VWError("still_running", f"{action or 'The operation'} is still {last_state} in Vectorworks.",
                               details={"job_id": job_id, "state": last_state, "elapsed_s": round(time.monotonic() - started, 1)})
             time.sleep(delay)
-            delay = min(1.0, delay * 1.5)
+            delay = min(0.25, delay * 1.5)
 
     def job_status(self, inst: Instance, job_id: str) -> dict:
         if not inst.supports("job_status"):

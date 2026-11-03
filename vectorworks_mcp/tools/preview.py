@@ -38,7 +38,8 @@ def attach(host, document: Optional[str], out: dict, warnings: list, *, uuids: O
             raise VWError("unsupported", "this bridge cannot capture a fitted view")
         path = cap.new_capture_path("png")
         params: dict = {"path": str(path), "file_path": str(path), "format": "png", "restore": True,
-                        "update_viewports": False, "reset_plugin_objects": False, "margin_pct": 8, "fill_pct": 90}
+                        "update_viewports": False, "reset_plugin_objects": False, "margin_pct": 8, "fill_pct": 90,
+                        "max_px": cap.MODEL_EDGE}
         if sheet:
             params.update({"layer": sheet, "fit": "layer", "capture_target": "sheet"})
         else:

@@ -155,6 +155,7 @@ class MCPServer:
         self._jobs: "queue.Queue[Callable[[], None]]" = queue.Queue()
         self._workers = 0
         self._idle_workers = 0
+        self._queued = 0
         self._max_workers = max_workers
         self._worker_lock = threading.Lock()
         self.on_shutdown: list[Callable[[], None]] = []
@@ -192,7 +193,9 @@ class MCPServer:
     # ----- workers -----------------------------------------------------
     def _submit(self, fn: Callable[[], None]) -> None:
         with self._worker_lock:
-            spawn = self._idle_workers == 0 and self._workers < self._max_workers
+            # Idle workers that have not yet picked up an earlier job are already spoken for.
+            self._queued += 1
+            spawn = self._queued > self._idle_workers and self._workers < self._max_workers
             if spawn:
                 self._workers += 1
             self._pending = getattr(self, "_pending", 0) + 1
@@ -207,6 +210,7 @@ class MCPServer:
             fn = self._jobs.get()
             with self._worker_lock:
                 self._idle_workers -= 1
+                self._queued -= 1
             try:
                 fn()
             except BaseException:  # noqa: BLE001 - a worker must never die
@@ -263,7 +267,7 @@ class MCPServer:
     def _handle_line(self, line: bytes) -> None:
         try:
             message = json.loads(line.decode("utf-8-sig", errors="replace"))
-        except ValueError:
+        except (ValueError, RecursionError):
             self._error(None, PARSE_ERROR, "Parse error")
             return
         if isinstance(message, list):  # JSON-RPC batch (2025-03-26)

@@ -76,9 +76,14 @@ py -3.12 scripts\e2e_connectivity.py             # restart survival, 10 checks
 py -3.12 scripts\codex_e2e.py                    # real Codex runs (uses OpenAI quota)
 ```
 
-Last live results (2026-10-11, Vectorworks 2024): acceptance 59/59, connectivity 10/10;
-Codex weak model (gpt-5.6-luna) room scenario 10 calls / 0 errors (52 calls / 12 errors
-before the round-2 fixes); strong model (gpt-6-astra) multi-document scenario 25 calls / 0 errors.
+Last live results (2026-11-03, Vectorworks 2024): e2e_host --real 246/246, smoke 8/8,
+acceptance 75/75 required (optional fails: raw native door/window path, native capture undo
+default, IFC without stories), connectivity 10/10. Codex (2026-10-11): weak model (gpt-5.6-luna)
+room scenario 10 calls / 0 errors (52 calls / 12 errors before the round-2 fixes); strong model
+(gpt-6-astra) multi-document scenario 25 calls / 0 errors.
+
+Run live scripts from outside the repo folder when comparing checkouts: `python -m` puts the
+current directory first on `sys.path`, so a launcher for another checkout silently loads this one.
 
 Live lessons baked into the bridge: run Python through `ScriptContext_Begin/RunEx`
 (bare `ExecuteScript` faults as soon as a script creates objects); Vectorworks buttons

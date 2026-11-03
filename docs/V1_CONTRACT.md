@@ -325,8 +325,9 @@ The 0.7 server is preserved verbatim as `legacy/server_v07.py`, reachable only w
   clamped into the wall; `side`/`hinge`/`flip` -> AddSymToWall flip/right) and then sets width/height/sill, the other
   parameters and name/class with native `update_parametric`/`set_properties` (`openings.py`). A call with walls and
   openings is therefore 3 undo steps (walls, insertion, sizing), not one; a failure in a later step deletes everything
-  the call created. Bridges without `run_script` keep the native path (warned). `vw_apply` raw door/window creates
-  stay native and warn.
+  the call created. Bridges without `run_script` keep the native path (warned). `vw_apply` door/window creates take
+  the same path when the plan is create-only and no op references an opening (deleting what the call created is then
+  an exact rollback; the result reports `undo_steps`); any other plan keeps one native transaction and warns.
 - **H, §2.3 vw_edit:** `mirror`, `layer`, `group`, `ungroup`, `record` run through the vetted `run_script` snippet
   `scripts_lib/edit_engine.py`; when mixed with native ops they form a second undo step (warned). Extra ops `select` /
   `deselect` (0.7 `vw_selection` parity). Target `"selection"` expands to the selected objects' UUIDs.

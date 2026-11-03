@@ -142,7 +142,8 @@ def handle(args: dict, ctx, warnings: list) -> dict:
             problems.append(_problem("vectorworks_busy", f"Vectorworks is busy (ui_state={ui_state or 'busy'})."))
         if not (busy or isinstance(dialog, dict)):
             try:
-                docs = host.session.list_documents(chosen)
+                # A health check must not sit on the main thread's full read budget (Vectorworks closing: 15 s, live).
+                docs = host.session.list_documents(chosen, budget_s=bridge.budgets.health * 2)
                 out["documents"] = [doc_brief(d, True) | ({"active": True} if d.get("active") else {}) for d in docs]
                 active = next((d for d in docs if d.get("active")), None) or host.session.active_document(chosen)
                 if active:

@@ -467,6 +467,26 @@ def phase_mock(python: str, state_dir: Path) -> None:
             "object_type": "door", "plugin_name": "Door", "wall_uuid": ids["w1"], "x": 3000, "y": 0, "width": 900,
             "height": 2100}}]})
         check("vw_apply door without descriptor_fingerprint (auto-filled)", sc.get("ok"), json.dumps(sc)[:300])
+        sc, _ = c.call("vw_apply", {"operations": [
+            {"type": "create", "operation_id": "aw", "params": {"object_type": "wall", "x1": 0, "y1": 20000,
+                                                                "x2": 5000, "y2": 20000, "thickness": 200}},
+            {"type": "create", "operation_id": "ad", "params": {"object_type": "door", "wall_uuid": "$aw",
+                                                                "x": 2000, "y": 20000, "width": 900}}]})
+        door_uuid = (sc.get("ids") or {}).get("ad")
+        q, _ = c.call("vw_read", {"what": "query", "type": "door"})
+        ad = next((r for r in q.get("data") or [] if r.get("uuid") == door_uuid), {})
+        check("vw_apply create-only plan: door inserted into its wall like vw_create (durable, defaults, no risk warning)",
+              sc.get("ok") and door_uuid and ad.get("wall") == (sc.get("ids") or {}).get("aw") and ad.get("width") == 900
+              and (ad.get("parameters") or {}).get("SideLights") is False
+              and not any("no wall break" in w for w in sc.get("warnings") or []), json.dumps([sc, ad])[:700])
+        sc, _ = c.call("vw_apply", {"operations": [
+            {"type": "create", "operation_id": "bw", "params": {"object_type": "wall", "x1": 0, "y1": 24000,
+                                                                "x2": 5000, "y2": 24000, "thickness": 200}},
+            {"type": "create", "operation_id": "bd", "params": {"object_type": "door", "wall_uuid": "$bw",
+                                                                "x": 2000, "y": 24000, "width": 900}},
+            {"type": "set_properties", "params": {"edits": [{"ref": "$bd", "properties": {"name": "BD"}}]}}]})
+        check("vw_apply plan that edits its own door keeps one native transaction (and says so)",
+              sc.get("ok") and any("no wall break" in w for w in sc.get("warnings") or []), json.dumps(sc)[:500])
         sc, _ = c.call("vw_script", {"code": "result = {'n': 1 + 1}"})
         check("vw_script result", sc.get("ok") and sc.get("result") == {"n": 2}, json.dumps(sc)[:200])
         sc, raw = c.call("vw_script", {"code": "raise ValueError('boom')"})
@@ -898,8 +918,10 @@ def phase_weak_model(python: str, state_dir: Path) -> None:
                                                                           "x1": 0, "y1": 1400, "x2": 0, "y2": 2600}}]})
         check("vw_apply door/window with vw_create aliases + defaults", sc.get("ok") and sc.get("committed"),
               json.dumps(sc)[:400])
-        check("vw_apply raw door/window create warns (dropped on wall regeneration -> use vw_create)",
-              any("regenerated" in w and "vw_create" in w for w in sc.get("warnings") or []), json.dumps(sc)[:400])
+        check("vw_apply door/window into existing walls: inserted durably (in their walls, no data-loss warning)",
+              all(r.get("parent_uuid") in (ids.get("south"), ids.get("west")) for r in sc.get("receipts") or [])
+              and len(sc.get("receipts") or []) == 2
+              and not any("regenerated" in w for w in sc.get("warnings") or []), json.dumps(sc)[:400])
         sc, _ = c.call("vw_apply", {"coordinate_units": "mm", "join_walls": False, "operations": [
             {"type": "create", "operation_id": "x1", "params": {"object_type": "wall", "x1": 6000, "y1": 4000,
                                                                 "x2": 9000, "y2": 4000}}]})
