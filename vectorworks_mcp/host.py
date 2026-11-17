@@ -86,7 +86,7 @@ class Host:
         if isinstance(result, dict) and (result.get("home_dismissed") or result.get("dismissed_dialogs")):
             dialogs = result.get("dismissed_dialogs") if isinstance(result.get("dismissed_dialogs"), list) else []
             home = [d for d in dialogs if isinstance(d, dict) and d.get("kind") in (None, "home", "update_available",
-                                                                                      "backup_prompt")]
+                                                                                      "backup_prompt", "plugin_trust")]
             other = [d for d in dialogs if isinstance(d, dict) and d not in home]
             if result.get("home_dismissed") or home:
                 titles = ", ".join(f"'{d.get('title')}'" for d in home if d.get("title"))

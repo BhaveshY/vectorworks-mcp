@@ -96,8 +96,10 @@ constexpr std::array<ObjectKindSpec, 20> kObjectKindRegistry = {{
 }};
 
 bool IsImplemented(const ActionSpec& spec, bool cadHandlersImplemented) {
-    if (spec.action == "run_script" && !ScriptingEnabledForRegistry()) return false;
-    if (spec.action == "apply_documentation_operations" && !kDocumentationWritesEnabled) return false;
+    // Compare as string_view on both sides: SDK 2027 adds overloads that make
+    // string_view == const char* ambiguous (C2666).
+    if (spec.action == std::string_view("run_script") && !ScriptingEnabledForRegistry()) return false;
+    if (spec.action == std::string_view("apply_documentation_operations") && !kDocumentationWritesEnabled) return false;
     return spec.nativePhase == 0u || cadHandlersImplemented;
 }
 

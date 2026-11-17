@@ -43,6 +43,9 @@ def main() -> int:
     call("vw_status", {})
     d = call("vw_document", {"action": "new"})["document"]["fingerprint"]
     P = {"document": d}
+    # The default layer is localised ("Design Layer-1", "Konstruktionsebene-1" in German).
+    base_layer = next((l["name"] for l in call("vw_read", {**P, "what": "layers"}).get("data") or []
+                       if l.get("kind") == "design"), "Design Layer-1")
     room = call("vw_create", {**P, "objects": [
         {"type": "wall", "id": "s", "start": [0, 0], "end": [8000, 0]},
         {"type": "wall", "id": "e", "start": [8000, 0], "end": [8000, 6000]},
@@ -68,7 +71,7 @@ def main() -> int:
         {"type": "text", "at": [0, 11000], "text": "SITE PLAN", "text_size": 14}]})
     call("vw_read", {**P, "what": "resources", "type": "hatch", "search": "brick"})
     call("vw_capture", {**P, "view": "layer", "layer": "First"})
-    call("vw_organize", {**P, "kind": "viewport", "action": "create", "sheet": "A-101", "layers": ["Design Layer-1"],
+    call("vw_organize", {**P, "kind": "viewport", "action": "create", "sheet": "A-101", "layers": [base_layer],
                          "scale": "1:50", "view": "top_plan", "title": "GROUND FLOOR"})
     pdf = OUT / f"bench-{label}-{int(time.time())}.pdf"
     call("vw_document", {**P, "action": "export", "path": str(pdf), "range": "sheet", "sheet": "A-101"})

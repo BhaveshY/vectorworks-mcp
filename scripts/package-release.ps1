@@ -47,7 +47,7 @@ Write-Step "copied $n source files" "ok"
 
 # Prebuilt native plug-ins: explicit -NativeDir, then native\ in the repo, then the build output.
 $native = [ordered]@{}
-foreach ($ver in @("2024", "2025")) {
+foreach ($ver in @("2024", "2025", "2027")) {
     $cands = @()
     if ($NativeDir) { $cands += @((Join-Path $NativeDir $ver), $NativeDir) }
     $cands += @((Join-Path $Repo "native\$ver"), (Join-Path $Repo "native_bridge\project\out\$ver\Release"))

@@ -103,7 +103,7 @@ def handle(args: dict, ctx, warnings: list) -> dict:
                 "Ask the user to save their work and restart Vectorworks. Native (non-script) tools still work; "
                 "do not call vw_script until then."))
         early = chosen.status.get("modal_dialog")
-        if (isinstance(early, dict) and early.get("kind") in {"home", "update_available", "backup_prompt"}
+        if (isinstance(early, dict) and early.get("kind") in {"home", "update_available", "backup_prompt", "plugin_trust"}
                 and chosen.status.get("auto_dismiss_dialogs", True) is not False):
             # Harmless startup dialogs: close them now so a status check right
             # after Vectorworks starts already reports ready (live 2026-10-11).
@@ -126,7 +126,7 @@ def handle(args: dict, ctx, warnings: list) -> dict:
         chosen_row = next((r for r in rows if r.get("instance") == chosen.key), {})
         busy = ui_state in {"modal", "tracking", "loading"} or chosen_row.get("ui_state") == "busy"
         dialog = chosen.status.get("modal_dialog")
-        if (isinstance(dialog, dict) and dialog.get("kind") in {"home", "update_available", "backup_prompt"}
+        if (isinstance(dialog, dict) and dialog.get("kind") in {"home", "update_available", "backup_prompt", "plugin_trust"}
                 and chosen.status.get("auto_dismiss_dialogs", True) is not False):
             # Closed automatically by the next call: never a reason to stop (a weak model gave up on it, live).
             out["note"] = "The Vectorworks start-up dialog is still closing; just continue with your next call."
@@ -135,7 +135,7 @@ def handle(args: dict, ctx, warnings: list) -> dict:
             kind = dialog.get("kind") or "other"
             what = {"home": "The Vectorworks Home screen", "backup_prompt": "The autosave 'name and save this document' prompt",
                     "update_available": "The 'new Vectorworks version available' "
-                    "dialog"}.get(kind, f"A dialog ('{dialog.get('title') or 'untitled'}')")
+                    "dialog", "plugin_trust": "The 'Unknown Developer Plug-ins' start-up notice"}.get(kind, f"A dialog ('{dialog.get('title') or 'untitled'}')")
             problems.append(_problem("modal_dialog", f"{what} is open and blocks Vectorworks.",
                                      modal_dialog_next_step(dialog) or ""))
         elif busy:

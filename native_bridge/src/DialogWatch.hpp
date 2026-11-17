@@ -8,8 +8,9 @@
 // Both disable the main frame, so the UI gate refuses all CAD work. This module
 //   * classifies the dialog that blocks the main UI thread (Win32 only, never
 //     sends a window message to another thread, so it is safe from any thread);
-//   * auto-dismisses ONLY kind "home" (WM_CLOSE) and kind "update_available"
-//     ("Not Now" button via WM_COMMAND) when a bridge request is waiting, and
+//   * auto-dismisses ONLY kind "home" (WM_CLOSE) and kinds "update_available",
+//     "backup_prompt" and "plugin_trust" (its "Not Now" / "No" / "Continue" button)
+//     when a bridge request is waiting, and
 //     only when no other dialog is open. Every other dialog is reported, never
 //     touched. Env VW_MCP_AUTO_DISMISS_HOME=0 disables the automatic path; the
 //     explicit `dismiss_home` action still works.
@@ -24,7 +25,7 @@ struct DialogInfo {
     bool present = false;
     std::string title;
     std::string className;
-    std::string kind;  // "home" | "update_available" | "other"
+    std::string kind;  // "home" | "update_available" | "backup_prompt" | "plugin_trust" | "other"
 };
 
 // The dialog that blocks the main UI thread (main frame disabled), or a visible

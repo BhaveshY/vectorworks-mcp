@@ -1093,7 +1093,8 @@ def phase_real(python: str) -> None:
     c.initialize()
     sc, _ = c.call("vw_status")
     check("real: vw_status", sc.get("ok") and sc.get("instances"), json.dumps(sc)[:400])
-    if not sc.get("instance"):
+    # vw_status drops the top-level "instance" key in compact output; any connected instance counts.
+    if not (sc.get("instance") or sc.get("instances")):
         print("  (no reachable Vectorworks; skipping the rest)")
         c.close()
         return
@@ -1105,10 +1106,16 @@ def phase_real(python: str) -> None:
         sc, raw = c.call("vw_read", args, timeout=60)
         ok = sc.get("ok") is True or err_code(sc) in {"unsupported", "upgrade_required"}
         check(f"real: vw_read {json.dumps(args)}", ok, json.dumps(sc)[:300])
-    sc, raw = c.call("vw_script", {"code": "result = 1"})
-    check("real rev5: vw_script -> upgrade_required (nothing sent)", err_code(sc) == "upgrade_required", json.dumps(sc)[:200])
-    sc, raw = c.call("vw_organize", {"kind": "layer", "action": "create", "name": "x"})
-    check("real rev5: layer create -> upgrade_required (nothing sent)", err_code(sc) == "upgrade_required", json.dumps(sc)[:200])
+    sc, _ = c.call("vw_read", {"what": "capabilities"})
+    revision = (((sc.get("data") or {}).get("instance") or {}).get("capability_revision")) or 0
+    if revision < 6:
+        sc, raw = c.call("vw_script", {"code": "result = 1"})
+        check("real rev5: vw_script -> upgrade_required (nothing sent)", err_code(sc) == "upgrade_required", json.dumps(sc)[:200])
+        sc, raw = c.call("vw_organize", {"kind": "layer", "action": "create", "name": "x"})
+        check("real rev5: layer create -> upgrade_required (nothing sent)", err_code(sc) == "upgrade_required", json.dumps(sc)[:200])
+    else:
+        sc, raw = c.call("vw_script", {"code": "result = 1"})
+        check("real: vw_script read-only result", sc.get("ok") is True and sc.get("result") == 1, json.dumps(sc)[:200])
     c.close()
 
 

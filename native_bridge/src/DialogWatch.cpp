@@ -110,7 +110,7 @@ struct Candidate {
     HWND hwnd = nullptr;
     std::string title;
     std::string className;
-    std::string kind;  // home | update_available | other
+    std::string kind;  // home | update_available | backup_prompt | plugin_trust | other
     bool enabled = false;
     bool dialogLike = false;
     bool toolWindow = false;
@@ -135,6 +135,9 @@ struct ChildScan {
     HWND notNow = nullptr;
     int notNowId = 0;
     bool backupText = false;  // autosave "name and save ... backup copy" prompt
+    bool trustText = false;   // VW 2026+ "Unknown Developer Plug-ins" launch notice
+    HWND continueButton = nullptr;
+    int continueId = 0;
     HWND noButton = nullptr;
     int noId = 0;
     int buttons = 0;
@@ -169,6 +172,11 @@ BOOL CALLBACK ScanChild(HWND child, LPARAM param) {
         const std::string lower = ToLower(TrimCopy(text));
         if (Contains(lower, "is available") || Contains(lower, "ist verf")) scan->availableText = true;
         if (Contains(lower, "backup copy") || Contains(lower, "sicherungskopie")) scan->backupText = true;
+        if (Contains(lower, "partner program") || Contains(lower, "partnerschaftsprogramm")) scan->trustText = true;
+        if (cls == "button" && (lower == "continue" || lower == "weiter")) {
+            scan->continueButton = child;
+            scan->continueId = GetDlgCtrlID(child);
+        }
         if (cls == "button" && (lower == "no" || lower == "nein")) {
             scan->noButton = child;
             scan->noId = GetDlgCtrlID(child);
@@ -254,6 +262,14 @@ Candidate Classify(HWND window) {
         candidate.kind = "backup_prompt";
         candidate.notNowButton = scan.noButton;
         candidate.notNowId = scan.noId;
+    } else if (lowerClass == "#32770" && scan.trustText && scan.continueButton && scan.continueId > 0) {
+        // Vectorworks 2026+ lists plug-ins without a Vectorworks credentials
+        // file at every launch (live 2026-11-17, VW 2027). "Continue" keeps the
+        // load states the user already chose in this dialog; it never activates
+        // a plug-in. After a toggle the button reads "Restart" and is not matched.
+        candidate.kind = "plugin_trust";
+        candidate.notNowButton = scan.continueButton;
+        candidate.notNowId = scan.continueId;
     } else if (lowerClass == "#32770" && scan.availableText && scan.notNow && scan.notNowId > 0) {
         candidate.kind = "update_available";
         candidate.notNowButton = scan.notNow;
@@ -454,7 +470,8 @@ bool TryDismissKnown(const char* trigger, bool automatic) {
                 continue;
             }
             if (!candidate.enabled) return false;  // something modal sits on top of it
-            if ((candidate.kind == "update_available" || candidate.kind == "backup_prompt") && !update) update = &candidate;
+            if ((candidate.kind == "update_available" || candidate.kind == "backup_prompt" ||
+                 candidate.kind == "plugin_trust") && !update) update = &candidate;
             if (candidate.kind == "home" && !home) home = &candidate;
         }
         const Candidate* target = update ? update : home;
@@ -477,8 +494,8 @@ bool TryDismissKnown(const char* trigger, bool automatic) {
         if (last != gLastPost.end() && now - last->second.lastMs < kRepostIntervalMs) return false;
         const int attempt = last != gLastPost.end() ? last->second.attempts : 0;
         BOOL posted = FALSE;
-        if (target->kind == "update_available" || target->kind == "backup_prompt") {
-            // "Not Now" / "No" exactly as a click would send it; never "Download...".
+        if (target->kind != "home") {
+            // "Not Now" / "No" / "Continue" exactly as a click would send it; never "Download...".
             posted = PressButton(target->hwnd, target->notNowButton, target->notNowId, attempt);
         } else if (attempt % 2 == 0) {
             posted = PostMessageW(target->hwnd, WM_CLOSE, 0, 0);

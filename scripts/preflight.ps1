@@ -20,7 +20,7 @@ $Repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot "install-common.ps1")
 $script:VwQuiet = $true
 
-$Supported = @("2024", "2025")
+$Supported = @("2024", "2025", "2027")
 $checks = New-Object System.Collections.Generic.List[object]
 function Add-Check([string]$Id, [string]$Status, [string]$Detail, [string]$Fix = "") {
     $checks.Add([ordered]@{ id = $Id; status = $Status; detail = $Detail; fix = $Fix })
@@ -77,9 +77,9 @@ if ($VectorworksVersion -and $Supported -notcontains $VectorworksVersion) {
     Add-Check "vectorworks" "fail" "Vectorworks $VectorworksVersion is not supported (supported: $($Supported -join ', '))" "Stop and tell the user: Vectorworks $VectorworksVersion needs a new native build against its SDK (scripts\build-native-bridge.ps1) and live testing."
     $targets = @()
 } elseif ($allVers.Count -eq 0) {
-    Add-Check "vectorworks" "fail" "no Vectorworks installation found (Program Files or %APPDATA%\Nemetschek\Vectorworks)" "Install Vectorworks 2024 or 2025 first. This connector cannot work without it."
+    Add-Check "vectorworks" "fail" "no Vectorworks installation found (Program Files or %APPDATA%\Nemetschek\Vectorworks)" "Install Vectorworks 2024, 2025 or 2027 first. This connector cannot work without it."
 } elseif ($targets.Count -eq 0) {
-    Add-Check "vectorworks" "fail" "found Vectorworks $($allVers -join ', '); supported: $($Supported -join ', ')" "Install Vectorworks 2024 or 2025, or stop: other versions need a new native build (scripts\build-native-bridge.ps1 with that SDK)."
+    Add-Check "vectorworks" "fail" "found Vectorworks $($allVers -join ', '); supported: $($Supported -join ', ')" "Install Vectorworks 2024, 2025 or 2027, or stop: other versions need a new native build (scripts\build-native-bridge.ps1 with that SDK)."
 } elseif (@($targets | Where-Object { $allVers -notcontains $_ }).Count) {
     Add-Check "vectorworks" "fail" "Vectorworks $($targets -join ', ') is not installed (found: $($allVers -join ', '))" "Install that version first, or omit -VectorworksVersion to use the installed one."
 } else {
@@ -88,8 +88,9 @@ if ($VectorworksVersion -and $Supported -notcontains $VectorworksVersion) {
     if ($notRun.Count) {
         Add-Check "vectorworks" "warn" "$detail; $($notRun -join ', ') has never been started (no %APPDATA%\Nemetschek\Vectorworks\<ver> user folder yet)" "Ask the user to start Vectorworks $($notRun -join ', ') once (licence/login, close the start dialogs), quit it, then rerun preflight."
     } else { Add-Check "vectorworks" "pass" $detail }
-    $untested = @($targets | Where-Object { $_ -ne "2024" })
+    $untested = @($targets | Where-Object { $_ -notin @("2024", "2027") })
     if ($untested.Count) { Add-Check "vectorworks_tested" "warn" "Vectorworks $($untested -join ', ') is built but not yet live-tested with this connector" "Install anyway; the smoke test (scripts\smoke_installed.py) is the acceptance check. Report its result." }
+    if ($targets -contains "2027") { Add-Check "vectorworks_plugin_trust" "warn" "Vectorworks 2027 blocks plug-ins without a Vectorworks credentials file: on the first start after installing, the 'Unknown Developer Plug-ins' dialog lists VectorworksMCPBridge as disabled" "After installing, ask the user to start Vectorworks 2027, select VectorworksMCPBridge in that dialog, click Activate, then Restart. Later starts show the same notice; the bridge continues it by itself." }
 }
 
 # ------------------------------------------------------------ native plug-in

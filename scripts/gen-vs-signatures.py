@@ -13,7 +13,7 @@ lint (vectorworks_mcp/vs_lint.py) and by scripts/lint-vs-snippets.py:
                              "v": 1}}}                               # optional: variadic / since-version
 
 Stdlib only. Usage:
-    py -3.12 scripts/gen-vs-signatures.py            # 2024 base + 2025 additions (default)
+    py -3.12 scripts/gen-vs-signatures.py            # 2024 base + 2025/2027 additions (default)
     py -3.12 scripts/gen-vs-signatures.py --check    # exit 1 if the JSON is stale
 """
 
@@ -31,6 +31,7 @@ STUBS = {
     "2024": [ROOT / "third_party" / "VectorworksSDK" / "2024" / "SDK" / "SDKVW(750359)" / "SDKLib" / "Include" / "vs.py",
              ROOT / "third_party" / "VectorworksSDKExamples" / "VectorworksSDK" / "SDK2024" / "SDKLib" / "Include" / "vs.py"],
     "2025": [ROOT / "third_party" / "VectorworksSDKExamples" / "VectorworksSDK" / "SDK2025" / "SDKLib" / "Include" / "vs.py"],
+    "2027": [ROOT / "third_party" / "VectorworksSDKExamples" / "VectorworksSDK" / "SDK2027" / "SDKLib" / "Include" / "vs.py"],
 }
 
 # Functions that open a modal dialog or wait for a user click/drag. On the
@@ -129,7 +130,7 @@ def build() -> dict:
     merged: dict[str, dict] = {}
     names: set[str] = set()
     sources = {}
-    for version in ("2024", "2025"):
+    for version in ("2024", "2025", "2027"):
         stub = next((p for p in STUBS[version] if p.is_file()), None)
         if stub is None:
             print(f"warning: no vs.py stub for {version}", file=sys.stderr)

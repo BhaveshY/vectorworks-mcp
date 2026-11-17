@@ -324,7 +324,7 @@ def main() -> int:
         report.check("ping_modal_dialog_field", "modal_dialog" in ping and "auto_dismiss_dialogs" in ping,
                      {k: ping.get(k) for k in ("modal_dialog", "auto_dismiss_dialogs", "ui_state")})
         dialog = ping.get("modal_dialog") or {}
-        if dialog.get("kind") in ("home", "update_available"):
+        if dialog.get("kind") in ("home", "update_available", "plugin_trust"):
             dis = report.run("dismiss_home_at_start", lambda: client.call("dismiss_home", {"wait_ms": 5000}))
             report.check("dismiss_home_at_start", bool(dis and not dis.get("still_shown")), dis)
             time.sleep(0.5)
@@ -399,6 +399,9 @@ def main() -> int:
             return out
 
         ping2 = client.call("ping")
+        # Undo run from inside a bridge script crashes Vectorworks 2027 on the next
+        # write (live 2026-11-17); the host lint blocks it, so skip it here.
+        script_undo_safe = int(str(ping2.get("vectorworks_version") or "0")[:4] or 0) < 2026
         report.check("ping_active_document_is_new", (ping2.get("active_document") or {}).get("fingerprint") == fp_a,
                      ping2.get("active_document"))
 
@@ -465,7 +468,7 @@ def main() -> int:
             # registers exactly one undo record (DeleteObject(h, true), no
             # AddBeforeSwapObject), so ONE Undo must bring back exactly ONE
             # object with the same uuid.
-            undo = report.run("undo_delete_via_menu", lambda: client.call("run_script", w({
+            undo = None if not script_undo_safe else report.run("undo_delete_via_menu", lambda: client.call("run_script", w({
                 "language": "python", "transaction": False, "undo_label": "acceptance undo",
                 "code": "vs.DoMenuTextByName('Undo', 0)\nresult = True\n"})), required=False)
             if undo and undo.get("ok"):
@@ -590,6 +593,10 @@ def main() -> int:
                         "language": "python", "transaction": False,
                         "code": "vs.DoMenuTextByName('Undo', 0)\nresult = True\n"}))),
                 ]
+                if not script_undo_safe:
+                    steps = [s for s in steps if s[0] != "undo"]
+                    report.check("wall_inserts_undo_skipped_vw2026plus", True,
+                                 "script-run Undo crashes Vectorworks 2026+ on the next write", required=False)
                 for step, func in steps:
                     report.run(f"wall_inserts_{step}", func, required=(step != "undo"))
                     st = inserts_state()
@@ -1118,7 +1125,8 @@ def main() -> int:
         ur = report.run("unicode_text_roundtrip", lambda: client.call("apply_operations", w(up)), required=False)
         if ur:
             uuid = ur["transaction"]["operations"][0]["uuid"]
-            items = client.call("query_objects", w({"mode": "criteria", "criteria": "ALL", "limit": 1000}))["items"]
+            # By uuid: after the IFC import the document holds >1000 objects.
+            items = client.call("query_objects", w({"uuids": [uuid]}))["items"]
             found = next((o for o in items if o.get("uuid") == uuid), None)
             report.check("unicode_text_roundtrip", bool(found and found.get("text") == uname),
                          found and found.get("text"), required=False)

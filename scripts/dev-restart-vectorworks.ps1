@@ -14,12 +14,21 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Exe = "C:\Program Files\Vectorworks 2024\Vectorworks2024.exe",
+    # Default: the running Vectorworks, else the newest one in Program Files.
+    [string]$Exe = "",
     [int]$TimeoutSec = 180,
     [switch]$Force,
     [switch]$NoLaunch
 )
 $ErrorActionPreference = "Stop"
+if (-not $Exe) {
+    $live = Get-Process -Name "Vectorworks20*" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.Path } | Select-Object -First 1
+    $Exe = if ($live) { $live.Path } else {
+        (Get-ChildItem "C:\Program Files\Vectorworks 20*\Vectorworks20??.exe" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1).FullName
+    }
+    if (-not $Exe) { throw "No Vectorworks found; pass -Exe." }
+}
+$ProcName = [IO.Path]::GetFileNameWithoutExtension($Exe)  # Vectorworks2024 | Vectorworks2025 | Vectorworks2027
 $State = Join-Path $env:USERPROFILE ".vectorworks-mcp"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type @"
@@ -42,7 +51,7 @@ function Invoke-Bridge([string]$Action, [hashtable]$Params = @{}) {
     } finally { $client.Close() }
 }
 
-$running = Get-Process Vectorworks2024 -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
+$running = Get-Process $ProcName -ErrorAction SilentlyContinue | Sort-Object { $_.MainWindowHandle -ne [IntPtr]::Zero }, WorkingSet64 -Descending | Select-Object -First 1
 if ($running) {
     $docs = @()
     try { $docs = @((Invoke-Bridge "list_documents").result.documents) } catch { if (-not $Force) { throw "Bridge not reachable; cannot verify open documents. Use -Force only if no real work is open." } }
@@ -51,8 +60,14 @@ if ($running) {
     foreach ($d in $docs) {
         try { Invoke-Bridge "close_document" @{ fingerprint = $d.fingerprint; discard_changes = "discard" } | Out-Null } catch { }
     }
-    $null = $running.CloseMainWindow()
-    if (-not $running.WaitForExit(60000)) { throw "Vectorworks did not exit (a dialog may be open)." }
+    # Vectorworks 2027 shows its Home screen inside the main window: the first
+    # WM_CLOSE only leaves Home (live 2026-11-17), so repeat it.
+    $exited = $false
+    for ($i = 0; $i -lt 6 -and -not $exited; $i++) {
+        $running.Refresh(); $null = $running.CloseMainWindow()
+        $exited = $running.WaitForExit(10000)
+    }
+    if (-not $exited) { throw "Vectorworks did not exit (a dialog may be open)." }
     Write-Host "Vectorworks closed."
 }
 if ($NoLaunch) { return }
@@ -62,7 +77,7 @@ $deadline = (Get-Date).AddSeconds($TimeoutSec)
 $loginPressed = $false
 while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 2
-    $p = Get-Process Vectorworks2024 -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
+    $p = Get-Process $ProcName -ErrorAction SilentlyContinue | Sort-Object { $_.MainWindowHandle -ne [IntPtr]::Zero }, WorkingSet64 -Descending | Select-Object -First 1
     if (-not $p) { continue }
     if (-not $loginPressed) {
         $root = [System.Windows.Automation.AutomationElement]::RootElement
@@ -82,7 +97,7 @@ while ((Get-Date) -lt $deadline) {
         try {
             $ping = (Invoke-Bridge "ping").result
             $kind = if ($ping.modal_dialog) { $ping.modal_dialog.kind } else { "" }
-            if ($ping.ui_state -in @("idle", "no_document") -or $kind -in @("home", "update_available")) {
+            if ($ping.ui_state -in @("idle", "no_document") -or $kind -in @("home", "update_available", "plugin_trust")) {
                 Get-Content -Raw $file
                 Write-Host "ui_state=$($ping.ui_state) dialog=$kind"
                 return

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    # 2024 (default), 2025, or "all" (2025 is skipped with a warning when its SDK libs are missing).
+    # 2024 (default), 2025, 2027, or "all" (2025/2027 are skipped with a warning when its SDK libs are missing).
     [string]$VectorworksVersion = "2024",
     # Optional SDK root override (folder that contains SDKLib\Include and SDKLib\LibWin).
     [string]$SdkDir = "",
@@ -106,7 +106,7 @@ if (-not $MSBuildPath) {
     throw "MSBuild was not found. Install Visual Studio 2022 Build Tools (Desktop development with C++)."
 }
 
-$Versions = if ($VectorworksVersion -eq "all") { @("2024", "2025") } else { @($VectorworksVersion) }
+$Versions = if ($VectorworksVersion -eq "all") { @("2024", "2025", "2027") } else { @($VectorworksVersion) }
 $BuildInfo = Write-BuildInfo
 $Results = @()
 $ExitCode = 0

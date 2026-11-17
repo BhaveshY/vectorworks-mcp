@@ -196,7 +196,7 @@ class Model:
         self.max_clients = 16
         self.calls: list[str] = []
         self.drop_reply_once: Optional[str] = None
-        self.modal_dialog: Optional[dict] = None   # {title, class, kind: home|update_available|other}
+        self.modal_dialog: Optional[dict] = None   # {title, class, kind: home|update_available|backup_prompt|plugin_trust|other}
         self.dismissed: list[dict] = []
         self.auto_dismiss = os.environ.get("VW_MCP_AUTO_DISMISS_HOME", "1").strip().lower() not in {"0", "false", "no"}
         # bridge 1.0.x feature flags (mock_set {"features": [...]}): op_layer, order_op, auto_send_to_back, ...
@@ -206,7 +206,7 @@ class Model:
     def dismiss_dialog(self) -> Optional[dict]:
         """Close the Home screen / update dialog (never other dialogs). Returns the dismissal record."""
         dialog = self.modal_dialog
-        if not dialog or dialog.get("kind") not in {"home", "update_available"}:
+        if not dialog or dialog.get("kind") not in {"home", "update_available", "backup_prompt", "plugin_trust"}:
             return None
         self.modal_dialog = None
         if self.ui_state == "modal":
@@ -992,7 +992,7 @@ class Handler:
                 return self.ok(rid, {"job_id": job["job_id"], "state": job["state"], "cancellable": job["state"] != "running"})
             if action == "dismiss_home":
                 record = None
-                if m.modal_dialog and m.modal_dialog.get("kind") in {"home", "update_available"}:
+                if m.modal_dialog and m.modal_dialog.get("kind") in {"home", "update_available", "backup_prompt", "plugin_trust"}:
                     time.sleep(0.05)
                     record = m.dismiss_dialog()
                 blocked = m.modal_dialog is not None

@@ -44,7 +44,11 @@ std::string Fingerprint(const ParametricDescriptor& descriptor) {
         hash *= kPrime;
     };
     add(descriptor.universalPluginName);
+    // First occurrence only, so definition and instance descriptors agree even
+    // when a plug-in lists a parameter twice (VW 2027 Door, see AppendParameter).
+    std::unordered_set<std::string> seen;
     for (const auto& parameter : descriptor.parameters) {
+        if (!seen.insert(parameter.universalName).second) continue;
         add(parameter.universalName);
         add(std::to_string(parameter.fieldStyle));
     }
@@ -255,8 +259,10 @@ void AppendParameter(
             "installed parametric schema contains an empty universal parameter name");
     }
     if (!seen.insert(universal).second) {
-        throw std::runtime_error(
-            "installed parametric schema contains a duplicate universal parameter: " + universal);
+        // Vectorworks 2027's Door lists 2DFrameAboveClass twice (live
+        // 2026-11-17). Parameters are read and written by name, so a repeat
+        // is the same field: keep the first occurrence.
+        return;
     }
     descriptor.parameters.push_back({
         universal,
@@ -728,8 +734,10 @@ ParametricDescriptor DescribeParametricObject(MCObjectHandle object) {
     descriptor.localizedPluginName = Utf8(parametric.GetLocalizedParametricName());
     const size_t count = parametric.GetParamsCount();
     descriptor.parameters.reserve(count);
+    std::unordered_set<std::string> seen;
     for (size_t index = 0; index < count; ++index) {
         const TXString universalName = parametric.GetParamName(index);
+        if (!seen.insert(Utf8(universalName)).second) continue;  // VW 2027 Door repeats one
         descriptor.parameters.push_back({
             Utf8(universalName),
             Utf8(parametric.GetParamLocalizedName(index)),

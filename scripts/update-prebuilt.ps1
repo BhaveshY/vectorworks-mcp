@@ -9,10 +9,10 @@
   Writes native\PREBUILT.json: per version the hashes, build id and the git tree id of
   native_bridge\src it was built from (install.ps1 / preflight.ps1 warn when it is older).
 
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\update-prebuilt.ps1 [-Versions 2024,2025] [-Tested 2024]
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\update-prebuilt.ps1 [-Versions 2024,2025,2027] [-Tested 2024]
 #>
 param(
-    [string[]]$Versions = @("2024", "2025"),
+    [string[]]$Versions = @("2024", "2025", "2027"),
     # Versions that passed the live acceptance with this build (recorded, shown by preflight).
     [string[]]$Tested = @()
 )

@@ -213,7 +213,8 @@ def main():
         doc = saved["document"]["fingerprint"]
         check("native VWX saved", (output / "Patrick-section-after.vwx").is_file())
         final_geometry = geometry(root)
-        call("vw_document", {"action":"close"})
+        # Just saved and only read since; VW 2025+ cannot report the dirty state, so close needs an explicit discard.
+        call("vw_document", {"action":"close","discard_changes":"discard"})
         doc = None
         reopened = call("vw_document", {"action":"open","path":str(output / "Patrick-section-after.vwx")})
         doc = reopened["document"]["fingerprint"]

@@ -76,7 +76,17 @@ py -3.12 scripts\e2e_connectivity.py             # restart survival, 10 checks
 py -3.12 scripts\codex_e2e.py                    # real Codex runs (uses OpenAI quota)
 ```
 
-Last live results (2026-11-03, Vectorworks 2024): e2e_host --real 246/246, smoke 8/8,
+Live results 2026-11-17, Vectorworks 2027 (German UI, build 885363): smoke 8/8, e2e_host 246/246
+plus its real phase 17/17 (it had been skipped silently before: compact vw_status has no top-level
+"instance"), acceptance 91/98 with every required check passing (optional: raw native door/window
+path, native capture undo, IFC import receipt), section 67/67, connectivity 10/10, bench 16 calls /
+0 failures / 8.5 s / ~480 B text per call. Same build on Vectorworks 2024: smoke 8/8, bench 0
+failures, acceptance required all pass. 2027 specifics: the "Unknown Developer Plug-ins" notice
+(kind plugin_trust), the Home screen inside the main window (WM_CLOSE twice to quit), the Door
+schema's duplicate 2DFrameAboveClass, German library and template folder names, and a crash when
+Undo runs from a script.
+
+Earlier live results (2026-11-03, Vectorworks 2024): e2e_host --real 246/246, smoke 8/8,
 acceptance 75/75 required (optional fails: raw native door/window path, native capture undo
 default, IFC without stories), connectivity 10/10. Codex (2026-10-11): weak model (gpt-5.6-luna)
 room scenario 10 calls / 0 errors (52 calls / 12 errors before the round-2 fixes); strong model

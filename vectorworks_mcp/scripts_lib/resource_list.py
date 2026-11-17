@@ -6,9 +6,8 @@ items = []
 for rtype in types:
     _l, doc_names = _res_names(rtype, 0, "")
     rows = [{"name": n, "source": "document"} for n in doc_names]
-    lib = RES_LIBRARY.get(rtype) if ARGS.get("library", True) else None
-    if lib:
-        _l, lib_names = _res_names(rtype, lib[0], lib[1])
+    if ARGS.get("library", True):
+        _l, lib_names = _lib_names(rtype)
         seen = set(doc_names)
         rows += [{"name": n, "source": "library"} for n in lib_names if n not in seen]
     if query:

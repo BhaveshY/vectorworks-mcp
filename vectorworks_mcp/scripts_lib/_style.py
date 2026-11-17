@@ -3,6 +3,10 @@
 # (kLibrariesFolder = 13, kDefaultsFolder = 14; verified live in Vectorworks 2024).
 RES_LIBRARY = {66: (13, "Attributes/Hatches"), 96: (13, "Attributes/Line Types"), 120: (13, "Attributes/Gradients"),
                119: (13, "Attributes/Image Fills"), 108: (13, "Attributes/Tile Fills"), 109: (14, "Text Styles")}
+# Localised installs name the same folders differently (Vectorworks 2027 Deutsch, live 2026-11-17).
+RES_LIBRARY_ALT = {66: [(13, "Attribute/Schraffuren")], 96: [(13, "Attribute/Linienarten")],
+                   120: [(13, "Attribute/Farbverläufe")], 119: [(13, "Attribute/Bildfüllungen")],
+                   108: [(13, "Attribute/Mosaike")], 109: [(14, "Textstile")]}
 RES_LABEL = {66: "hatch", 96: "line type", 120: "gradient", 119: "image fill", 108: "tile", 109: "text style",
              127: "wall style", 107: "slab style", 16: "symbol"}
 
@@ -15,15 +19,27 @@ def _res_names(rtype, folder, sub):
     return list_id, [vs.GetNameFromResourceList(list_id, i) for i in range(1, count + 1)]
 
 
+def _lib_names(rtype):
+    """(list_id, names) from the first library folder of this kind that exists (English, then localised).
+    BuildResourceList2 also lists the document's own resources, even for a missing folder (live 2026-11-17),
+    so a folder counts only when it adds names the document lacks."""
+    doc = set(_res_names(rtype, 0, "")[1])
+    first = None
+    for folder, sub in ([RES_LIBRARY[rtype]] if rtype in RES_LIBRARY else []) + RES_LIBRARY_ALT.get(rtype, []):
+        list_id, names = _res_names(rtype, folder, sub)
+        if any(n not in doc for n in names):
+            return list_id, names
+        first = first or (list_id, names)
+    return first or (0, [])
+
+
 def find_resource(rtype, name, required=True):
     """Index of a named resource; imported from the Vectorworks library when the document lacks it."""
     _l, doc_names = _res_names(rtype, 0, "")
     if name in doc_names:
         return vs.Name2Index(name)
-    lib_names = []
-    lib = RES_LIBRARY.get(rtype)
-    if lib:
-        list_id, lib_names = _res_names(rtype, lib[0], lib[1])
+    list_id, lib_names = _lib_names(rtype)
+    if lib_names:
         if name in lib_names:
             h = vs.ImportResToCurFileN(list_id, lib_names.index(name) + 1, lambda s: 1)
             if not _nil(h):
@@ -47,8 +63,7 @@ def resolve_name(rtype, name):
     that contains every significant word of `name` ("Cross Hatch" -> "Skipping Cross Gray HF"). Returns
     (name, picked) - picked is True when a different name was chosen. Unknown -> (name, False)."""
     _l, doc_names = _res_names(rtype, 0, "")
-    lib = RES_LIBRARY.get(rtype)
-    lib_names = _res_names(rtype, lib[0], lib[1])[1] if lib else []
+    lib_names = _lib_names(rtype)[1]
     names = doc_names + [n for n in lib_names if n not in doc_names]
     if name in names:
         return name, False
@@ -136,9 +151,13 @@ def apply_style(h, st):
 
 
 # Generic line style words -> (must contain, must not contain) for picking a real line type name.
-GENERIC_LINE = {"dashed": ("dash", "dot"), "dash": ("dash", "dot"), "hidden": ("dash", "dot"),
-                "dotted": ("dot", "dash"), "dot": ("dot", "dash"), "dashdot": ("dash", None),
-                "dashdotted": ("dash", None), "center": ("dash", None), "centerline": ("dash", None)}
+# Name words per language: English library "Dash"/"Dot", German "Strich"/"Punkt" (VW 2027 Deutsch, live 2026-11-17).
+_DASH, _DOT = ("dash", "strich"), ("dot", "punkt")
+# Decorative lines whose names also say "strich" (Querstriche = cross ticks, Kreuze = crosses): never a plain dash.
+_DECOR = ("quer", "vertikal", "kreuz")
+GENERIC_LINE = {"dashed": (_DASH, _DOT), "dash": (_DASH, _DOT), "hidden": (_DASH, _DOT),
+                "dotted": (_DOT, _DASH), "dot": (_DOT, _DASH), "dashdot": (_DASH, None),
+                "dashdotted": (_DASH, None), "center": (_DASH, None), "centerline": (_DASH, None)}
 
 
 def _generic_line_type(word):
@@ -147,11 +166,10 @@ def _generic_line_type(word):
     must, avoid = GENERIC_LINE[key]
     want_dot = key in ("dashdot", "dashdotted", "center", "centerline")
     names = _res_names(96, 0, "")[1]
-    lib = RES_LIBRARY.get(96)
-    if lib:
-        names = names + [n for n in _res_names(96, lib[0], lib[1])[1] if n not in names]
-    hits = [n for n in names if must in n.lower() and (avoid is None or avoid not in n.lower())
-            and (not want_dot or "dot" in n.lower())]
+    names = names + [n for n in _lib_names(96)[1] if n not in names]
+    has = lambda n, words: any(w in n.lower() for w in words)
+    hits = [n for n in names if has(n, must) and not has(n, _DECOR) and (avoid is None or not has(n, avoid))
+            and (not want_dot or has(n, _DOT))]
     if not hits:
         raise ValueError("not_found: no %s line type in the document or the Vectorworks library" % word)
     return sorted(hits, key=len)[0]
@@ -194,9 +212,8 @@ def _apply_fill(h, st, done):
                 # fill="gradient" / {"kind": "hatch"} without a name: the first one in the document, else the library.
                 kind = generic or (kind if kind in FILL_KINDS else "hatch")
                 names = _res_names(FILL_KINDS[kind], 0, "")[1]
-                lib = RES_LIBRARY.get(FILL_KINDS[kind])
-                if not names and lib:
-                    names = _res_names(FILL_KINDS[kind], lib[0], lib[1])[1]
+                if not names:
+                    names = _lib_names(FILL_KINDS[kind])[1]
                 if not names:
                     raise ValueError("not_found: no %s resources in the document or the Vectorworks library" % kind)
                 fill = dict(fill, name=names[0])

@@ -17,7 +17,7 @@ step 7 on your own. Stop only where a step tells you to ask the user.
 | Folder | `%USERPROFILE%\Documents\vectorworks-mcp` |
 | Client | Codex only (the installer's default) |
 | Claude Code | Add `-Client claude-code` if the user works in Claude Code instead; `-Client all` registers both. |
-| Vectorworks version | Every installed supported version (2024, 2025) |
+| Vectorworks version | Every installed supported version (2024, 2025, 2027) |
 
 **Talk to the user only when:**
 
@@ -68,7 +68,7 @@ cd $src
 ```
 
 The repository includes the prebuilt Vectorworks plug-in (`native\2024\`,
-`native\2025\`, described by `native\PREBUILT.json`). You don't need
+`native\2025\`, `native\2027\`, described by `native\PREBUILT.json`). You don't need
 Visual Studio or the Vectorworks SDK.
 
 ## 2. Preflight (read-only)
@@ -83,8 +83,9 @@ Fix every `fail` using its `fix`, then run preflight again until `ready` is `tru
 | id | if `fail` / `warn` |
 |---|---|
 | `python` | Run `winget install --id Python.Python.3.12 -e --scope user --accept-source-agreements --accept-package-agreements`, then **open a new shell** (PATH changes) and rerun preflight. Never use Codex's bundled Python. |
-| `vectorworks` | No supported version (2024 or 2025): **stop** and tell the user. "Never been started": ask the user to start Vectorworks once, get past the licence and start dialogs, then quit it. |
+| `vectorworks` | No supported version (2024, 2025 or 2027): **stop** and tell the user. "Never been started": ask the user to start Vectorworks once, get past the licence and start dialogs, then quit it. |
 | `vectorworks_running` (warn) | Ask the user to **save their work and quit Vectorworks**. Wait for their reply, then continue. |
+| `vectorworks_plugin_trust` (warn) | Vectorworks 2027 is a target. Continue. After installing, tell the user: start Vectorworks 2027, select VectorworksMCPBridge in the "Unknown Developer Plug-ins" dialog, click Activate, then Restart. This is needed once; later starts show the notice and the bridge continues it by itself. |
 | `vectorworks_tested` (warn) | Vectorworks 2025 is built but not yet live-tested. Continue; the smoke test in step 5 decides. Include its result in your report. |
 | `plugin_<ver>` | The download is incomplete. Repeat step 1. |
 | `msix` (warn) | Your shell runs inside a packaged app (the Codex desktop app). Use the MSIX command in step 3. |
@@ -238,9 +239,13 @@ User actions still needed: <e.g. restart Codex>
 
 ## Known limits (tell the user if relevant)
 
-- Vectorworks 2024 (English UI) is live-tested. 2025 and non-English UIs
-  (e.g. German) are expected to work but are untested. The smoke test is the
-  check.
+- Vectorworks 2024 (English UI) and 2027 (German UI) are live-tested. 2025 is
+  expected to work but is untested. The smoke test is the check.
+- Vectorworks 2027 loads the plug-in only after the user activates it once in
+  the "Unknown Developer Plug-ins" dialog (Activate, then Restart): the bridge
+  has no Vectorworks credentials file, which only Vectorworks can issue.
+- In Vectorworks 2027, Undo/Redo run from a `vw_script` crashes Vectorworks on
+  the next write; the script lint refuses it. Undo with Ctrl+Z in Vectorworks.
 - Vectorworks 2026 and older than 2024 are not supported. They need a native
   build against that SDK.
 - Imperial-unit documents are untested. Lengths are passed in mm unless a unit

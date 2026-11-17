@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vectorworks-mcp"
 version = "1.0.0"
-description = "MCP server (host) and native bridge protocol client for Vectorworks 2024/2025."
+description = "MCP server (host) and native bridge protocol client for Vectorworks 2024/2025/2027."
 readme = "README.md"
 requires-python = ">=3.10"
 # The default host profile is standard-library only (fast cold start).

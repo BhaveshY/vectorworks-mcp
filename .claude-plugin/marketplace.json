@@ -8,7 +8,7 @@
     {
       "name": "vectorworks",
       "source": "./plugins/vectorworks",
-      "description": "Skills for driving Vectorworks 2024/2025 through the vectorworks MCP server.",
+      "description": "Skills for driving Vectorworks 2024/2025/2027 through the vectorworks MCP server.",
       "version": "1.0.0",
       "author": {
         "name": "BhaveshY"

@@ -164,21 +164,28 @@ std::string ResolveTemplatePath(const std::string& requested, std::vector<std::s
     }
     const std::string appDir = ApplicationDirectory();
     if (appDir.empty()) return std::string();
-    const fs::path templates = fs::u8path(appDir) / "Libraries" / "Defaults" / "Templates";
+    // English layout first, then the German one (VW 2027 Deutsch, live
+    // 2026-11-17: Bibliotheken\Vorgaben\Vorgabedokumente\Leeres Dokument.sta).
+    const fs::path base = fs::u8path(appDir);
+    const fs::path templateDirs[] = {
+        base / "Libraries" / "Defaults" / "Templates",
+        base / "Bibliotheken" / "Vorgaben" / "Vorgabedokumente",
+    };
     for (const char* name : {"Blank (Metric).sta", "Blank (UK Metric).sta", "Blank (Imperial).sta"}) {
-        const fs::path candidate = templates / name;
+        const fs::path candidate = templateDirs[0] / name;
         tried.push_back(candidate.u8string());
         if (fs::is_regular_file(candidate, error)) return candidate.u8string();
     }
     // Localised installs: any top-level template whose name suggests "blank".
-    if (fs::is_directory(templates, error)) {
+    for (const fs::path& templates : templateDirs) {
+        if (!fs::is_directory(templates, error)) continue;
+        tried.push_back(templates.u8string());
         for (const auto& item : fs::directory_iterator(templates, error)) {
             if (!item.is_regular_file()) continue;
             const std::string file = ToLowerAscii(item.path().filename().u8string());
             if (item.path().extension() == ".sta" &&
                 (file.rfind("blank", 0) == 0 || file.rfind("leer", 0) == 0 || file.rfind("vide", 0) == 0 ||
                  file.rfind("vuoto", 0) == 0 || file.rfind("blanco", 0) == 0)) {
-                tried.push_back(item.path().u8string());
                 return item.path().u8string();
             }
         }

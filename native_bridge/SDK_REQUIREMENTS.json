@@ -16,6 +16,11 @@
       "winSdkDownload": "https://release.vectorworks.net/latest/Vectorworks/2026-NNA-eng-win-SDK.zip",
       "visualStudioMinimumVersion": "17.12",
       "toolset": "v143"
+    },
+    "2027": {
+      "winSdkDownload": "https://release.vectorworks.net/latest/Vectorworks/2027-NNA-eng-win-SDK.zip",
+      "visualStudioMinimumVersion": "not published by Vectorworks yet; builds with 17.14",
+      "toolset": "v143"
     }
   }
 }

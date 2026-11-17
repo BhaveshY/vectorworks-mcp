@@ -15,7 +15,7 @@ user profile (never into an app's private MSIX storage):
   auth-token                  shared secret between host and bridge (private ACL)
   marketplace\                skills-only Codex plugin marketplace
   instances\ logs\ captures\ backups\
-%APPDATA%\Nemetschek\Vectorworks\<2024|2025>\Plug-ins\VectorworksMCPBridge.vlb/.vwr
+%APPDATA%\Nemetschek\Vectorworks\<2024|2025|2027>\Plug-ins\VectorworksMCPBridge.vlb/.vwr
 ```
 
 ## 1. Fresh PC

@@ -1,7 +1,7 @@
 {
   "name": "vectorworks",
   "version": "1.0.0",
-  "description": "Skills for driving Vectorworks 2024/2025 through the vectorworks MCP server (registered separately by install.ps1).",
+  "description": "Skills for driving Vectorworks 2024/2025/2027 through the vectorworks MCP server (registered separately by install.ps1).",
   "author": {
     "name": "Bhavesh",
     "url": "https://github.com/BhaveshY"

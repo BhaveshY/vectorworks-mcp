@@ -204,7 +204,7 @@ The bridge classifies the dialog that blocks the main UI thread with Win32
 only (`EnumThreadWindows` on the Vectorworks main thread, class names and
 `InternalGetWindowText`; never a cross-thread `SendMessage`, so it is safe on
 any thread) and reports it as `modal_dialog: {title, class, kind}` with
-`kind` `home` | `update_available` | `backup_prompt` | `other` (`null` when none) in `ping` and
+`kind` `home` | `update_available` | `backup_prompt` | `plugin_trust` | `other` (`null` when none) in `ping` and
 in `vectorworks_busy` / `timeout_not_started` details.
 
 **Automatic dismissal** (env `VW_MCP_AUTO_DISMISS_HOME`, default on; `0`
@@ -213,7 +213,7 @@ alternates with `WM_COMMAND IDCANCEL`) and `update_available`
 and `backup_prompt` (the autosave "name and save this untitled document now?" prompt:
 "No" via `WM_COMMAND`, which neither saves nor discards anything)
 ("Not Now" via `PostMessage(WM_COMMAND, BN_CLICKED)` with that button's id —
-`Download…` is never pressed) are ever touched, one dialog per attempt (update
+`Download…` is never pressed) and `plugin_trust` (Vectorworks 2026+ "Unknown Developer Plug-ins" launch notice, matched by its partner-program text and a `Continue`/`Weiter` button; `Continue` keeps the load states the user set and never activates a plug-in; after a toggle the button reads `Restart` and nothing is pressed) are ever touched, one dialog per attempt (update
 notice first), at most once per window per 1.5 s, and only if **no other
 dialog** is open (any other enabled, non-tool-window `#32770` / `*Dlg*` /
 `*Dialog*` top-level window of the main thread, or a known dialog disabled by
@@ -320,7 +320,7 @@ v2 fields:
 | `open_document_count` | int | |
 | `client_count` | int | open connections |
 | `main_context_pump_window` | "message_only" | |
-| `modal_dialog` | object \| null | `{title, class, kind:"home"\|"update_available"\|"other"}` (§3.1) |
+| `modal_dialog` | object \| null | `{title, class, kind:"home"\|"update_available"\|"backup_prompt"\|"plugin_trust"\|"other"}` (§3.1) |
 | `auto_dismiss_dialogs` | bool | `VW_MCP_AUTO_DISMISS_HOME` is not `0` |
 | `dismissed_dialogs` | array | last ≤ 5 auto/explicit dismissals `{kind,title,at,trigger}` |
 | `script_enabled` | bool | `run_script` allowed |

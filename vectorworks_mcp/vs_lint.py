@@ -77,12 +77,15 @@ def _is_seq(node: ast.AST) -> bool:
 
 
 
-# Functions models reach for that do not exist in the 2024/2025 stub, with the
+# Functions models reach for that do not exist in the 2024/2025/2027 stub, with the
 # working replacement (seen in live Codex runs).
 _KNOWN_SUBSTITUTES = {
     "GetExtrudeValues": "vs.Get3DInfo(h) -> (height, width, depth) or vw_read(what=\"object\", target=...) for extrude heights",
     "GetExtrudeHeight": "vs.Get3DInfo(h) -> (height, width, depth)",
 }
+
+_UNDO_MENU_NAMES = {"undo", "redo", "rückgängig", "wiederholen"}
+
 
 class _Linter(ast.NodeVisitor):
     def __init__(self) -> None:
@@ -129,7 +132,7 @@ class _Linter(ast.NodeVisitor):
             close = difflib.get_close_matches(name, list(self.table), n=3, cutoff=0.75)
             if close:
                 hint = "; did you mean " + " / ".join("vs." + c for c in close) + "?"
-        self._issue(node, "", f"unknown function vs.{name} (not in the Vectorworks 2024/2025 vs.py stub){hint}", severity="error")
+        self._issue(node, "", f"unknown function vs.{name} (not in the Vectorworks 2024/2025/2027 vs.py stub){hint}", severity="error")
         if lowered:
             self.issues[-1]["signature"] = signature(lowered)
         return False
@@ -193,6 +196,12 @@ class _Linter(ast.NodeVisitor):
             self._issue(node, name, f"vs.{name} opens a modal dialog or waits for a mouse click; that blocks the "
                                     "Vectorworks main thread (and the bridge) until the user reacts. Pass the values "
                                     "in the script instead", severity="error")
+            return
+        if name == "DoMenuTextByName" and node.args and isinstance(node.args[0], ast.Constant) \
+                and str(node.args[0].value).strip().lower() in _UNDO_MENU_NAMES:
+            self._issue(node, name, "Undo/Redo run from a bridge script leaves Vectorworks 2027 in a state where "
+                                    "the next write crashes it (live 2026-11-17). Ask "
+                                    "the user to press Ctrl+Z, or reverse the change with vw_edit", severity="error")
             return
         params = entry["p"]
         args = node.args
@@ -312,5 +321,5 @@ def next_step(issues: list[dict[str, Any]]) -> str:
     if sigs:
         text += " - correct signature" + ("s" if len(sigs) > 1 else "") + ": " + "; ".join(sigs[:5])
     text += (". COLOR = (r, g, b) tuple with 0..65535 components, POINT = (x, y). Only if you are certain the call "
-             "is valid (e.g. a function newer than the 2025 stub), repeat with lint=false.")
+             "is valid (e.g. a function newer than the 2027 stub), repeat with lint=false.")
     return text

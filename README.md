@@ -1,6 +1,6 @@
 # Vectorworks MCP
 
-Lets Codex and Claude Code drive Vectorworks 2024/2025 on Windows: read and
+Lets Codex and Claude Code drive Vectorworks 2024/2025/2027 on Windows: read and
 count objects, draw floor plans (walls, doors, windows, slabs, roofs, spaces),
 edit, capture images of the drawing to verify work, manage layers / classes /
 saved views / worksheets, export sheets to PDF/DWG/IFC and work across several

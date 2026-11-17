@@ -18,7 +18,7 @@ INSTALL_COMMAND = os.environ.get("VW_MCP_INSTALL_COMMAND") or (
 # code -> (default retryable, next_step)
 NEXT_STEPS: dict[str, tuple[bool, str]] = {
     "validation_error": (True, "Nothing was sent to Vectorworks. Fix the field named in error.field (see error.example) and call again."),
-    "bridge_unreachable": (True, "Vectorworks is not running or the MCP bridge plug-in is not loaded. Ask the user to start Vectorworks 2024/2025 with a document open, then call vw_status once. Do not loop."),
+    "bridge_unreachable": (True, "Vectorworks is not running or the MCP bridge plug-in is not loaded. Ask the user to start Vectorworks 2024/2025/2027 with a document open, then call vw_status once. Do not loop."),
     "vectorworks_busy": (True, "Vectorworks is busy (dialog open, mouse drag, render or file loading). Ask the user to close dialogs / finish the action, wait a few seconds and retry once."),
     "host_busy": (True, "Another request from this assistant is still running in Vectorworks. Wait for it to finish, then retry."),
     "auth_failed": (False, "Host and bridge auth tokens differ. Ask the user to rerun the installer (repairs the token) and restart Vectorworks."),

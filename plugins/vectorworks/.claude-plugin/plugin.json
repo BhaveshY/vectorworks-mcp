@@ -3,7 +3,7 @@
   "name": "vectorworks",
   "displayName": "Vectorworks",
   "version": "1.0.0",
-  "description": "Skills for driving Vectorworks 2024/2025 through the vectorworks MCP server. The server is registered once per user by install.ps1 (claude mcp add -s user vectorworks), so this plugin ships skills only.",
+  "description": "Skills for driving Vectorworks 2024/2025/2027 through the vectorworks MCP server. The server is registered once per user by install.ps1 (claude mcp add -s user vectorworks), so this plugin ships skills only.",
   "homepage": "https://github.com/BhaveshY/vectorworks-mcp",
   "repository": "https://github.com/BhaveshY/vectorworks-mcp",
   "author": {
